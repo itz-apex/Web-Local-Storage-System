@@ -86,3 +86,4 @@ Run `npm run check` for JavaScript syntax checks. Dependency installation and li
 - API failures and uncaught server errors are printed with stack traces in the server terminal. Never share logs containing secrets or personal data.
 # Event-Manage-Website-With-Payment-Gateways
 # Event-Manage-Website-With-Payment-Gateways
+# Web-Local-Storage-System
