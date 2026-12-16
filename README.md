@@ -84,7 +84,3 @@ Run `npm run check` for JavaScript syntax checks. Dependency installation and li
 - Run `npm run admin:reset` only when you intentionally want the administrator email/password from `.env` applied to the existing admin account.
 - Authentication rejection reasons (account not found, inactive account, or password mismatch) are written to the server terminal without logging the password.
 - API failures and uncaught server errors are printed with stack traces in the server terminal. Never share logs containing secrets or personal data.
-# Event-Manage-Website-With-Payment-Gateways
-# Event-Manage-Website-With-Payment-Gateways
-# Web-Local-Storage-System
-# Web-Local-Storage-System
