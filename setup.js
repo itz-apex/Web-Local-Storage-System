@@ -1,10 +1,27 @@
-require('dotenv').config();
-const fs=require('fs'); const path=require('path'); const argon2=require('argon2'); const Database=require('better-sqlite3');
-const root=path.resolve(process.env.DATA_DIR||'./data'); for(const p of [root,path.join(root,'uploads'),path.join(root,'avatars'),path.join(root,'trash')]) fs.mkdirSync(p,{recursive:true});
-const db=new Database(path.join(root,'vault.sqlite')); db.pragma('journal_mode = WAL'); db.pragma('foreign_keys = ON');
-db.exec(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE NOT NULL,password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'member',status TEXT NOT NULL DEFAULT 'active',quota_mb INTEGER NOT NULL DEFAULT 250,created_at TEXT NOT NULL,last_login TEXT,avatar TEXT,session_version INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL REFERENCES users(id),parent_id TEXT,name TEXT NOT NULL,stored_name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,hash TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,deleted_at TEXT,favorite INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS shares(id TEXT PRIMARY KEY,file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,owner_id TEXT NOT NULL REFERENCES users(id),recipient_id TEXT NOT NULL REFERENCES users(id),permission TEXT NOT NULL,created_at TEXT NOT NULL,UNIQUE(file_id,recipient_id));
-CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id TEXT,actor_name TEXT,action TEXT NOT NULL,detail TEXT,created_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);`);
-(async()=>{if(!process.env.ADMIN_EMAIL||!process.env.ADMIN_PASSWORD||process.env.ADMIN_PASSWORD.length<12)throw new Error('Set ADMIN_EMAIL and an ADMIN_PASSWORD of at least 12 characters before setup.');const email=process.env.ADMIN_EMAIL.toLowerCase();const exists=db.prepare('SELECT id FROM users WHERE email=?').get(email);if(!exists){const hash=await argon2.hash(process.env.ADMIN_PASSWORD,{type:argon2.argon2id});db.prepare('INSERT INTO users(id,name,email,password_hash,role,status,quota_mb,created_at) VALUES(?,?,?,?,?,?,?,?)').run('admin-'+Date.now(),process.env.ADMIN_NAME||'Vault Administrator',email,hash,'admin','active',Number(process.env.TOTAL_STORAGE_MB||250),new Date().toISOString());console.log('Initial administrator created:',email);console.log('Set ADMIN_PASSWORD in your environment before running setup in production.');}else console.log('Administrator already exists:',email); db.close();console.log('LUNEXA VAULT database is ready at',path.join(root,'vault.sqlite'));})().catch(e=>{console.error(e);process.exit(1)});
+'use strict';
+require('dotenv').config({ quiet: true });
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const argon2 = require('argon2');
+const { openDatabase } = require('./src/db');
+
+(async () => {
+  const root = path.resolve(process.env.DATA_DIR || './data');
+  for (const p of [root, path.join(root, 'uploads'), path.join(root, 'avatars'), path.join(root, 'trash')]) fs.mkdirSync(p, { recursive: true });
+  const email = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  const password = String(process.env.ADMIN_PASSWORD || '');
+  if (!email || password.length < 12) throw new Error('Set ADMIN_EMAIL and an ADMIN_PASSWORD of at least 12 characters in .env before setup.');
+  const db = openDatabase(root);
+  try {
+    if (db.prepare('SELECT id FROM users WHERE lower(email)=?').get(email)) {
+      console.log('Administrator already exists:', email);
+    } else {
+      const hash = await argon2.hash(password, { type: argon2.argon2id });
+      db.prepare('INSERT INTO users(id,name,email,password_hash,role,status,quota_mb,created_at) VALUES(?,?,?,?,?,?,?,?)')
+        .run('admin-' + crypto.randomUUID(), process.env.ADMIN_NAME || 'Vault Administrator', email, hash, 'admin', 'active', Number(process.env.TOTAL_STORAGE_MB || 250), new Date().toISOString());
+      console.log('Initial administrator created:', email);
+    }
+  } finally { db.close(); }
+  console.log('LUNEXA VAULT database is ready at', path.join(root, 'vault.sqlite'));
+})().catch(e => { console.error(e.message || e); process.exit(1); });

@@ -1,8 +1,8 @@
 'use strict';
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const path = require('path');
 const argon2 = require('argon2');
-const Database = require('better-sqlite3');
+const { openDatabase } = require('./src/db');
 
 (async () => {
   const email = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
@@ -11,7 +11,7 @@ const Database = require('better-sqlite3');
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('ADMIN_EMAIL is missing or invalid in .env');
   if (password.length < 12) throw new Error('ADMIN_PASSWORD must contain at least 12 characters in .env');
   const dataDir = path.resolve(process.env.DATA_DIR || './data');
-  const db = new Database(path.join(dataDir, 'vault.sqlite'));
+  const db = openDatabase(dataDir);
   try {
     const user = db.prepare('SELECT id FROM users WHERE lower(email)=?').get(email);
     const hash = await argon2.hash(password, { type: argon2.argon2id });
